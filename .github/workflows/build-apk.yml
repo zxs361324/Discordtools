@@ -19,11 +19,14 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Extract Android project
+        shell: bash
         run: |
+          set -e
           unzip -o DiscordTools-Android-Project.zip -d .
           test -f DiscordTools/settings.gradle
           test -f DiscordTools/app/build.gradle
           test -f DiscordTools/app/src/main/AndroidManifest.xml
+          test -f DiscordTools/app/discordtools.jks
 
       - name: Setup Java
         uses: actions/setup-java@v4
@@ -31,10 +34,12 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Accept licenses and install Android SDK packages
+      - name: Install Android SDK packages
+        shell: bash
         run: |
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          set +o pipefail
           yes | "$SDKMANAGER" --licenses > /dev/null || true
           "$SDKMANAGER" --install "platforms;android-35" "build-tools;35.0.0"
 
@@ -46,14 +51,21 @@ jobs:
       - name: Build APK
         run: gradle -p DiscordTools --no-daemon assembleDebug
 
-      - name: Verify APK
+      - name: Rename APK to ToolsDiscord.apk
+        shell: bash
         run: |
-          test -f DiscordTools/app/build/outputs/apk/debug/app-debug.apk
+          set -e
+          SRC=DiscordTools/app/build/outputs/apk/debug/app-debug.apk
+          test -f "$SRC"
+          mkdir -p dist
+          cp "$SRC" dist/ToolsDiscord.apk
+          ls -l dist
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: DiscordTools-APK
-          path: DiscordTools/app/build/outputs/apk/debug/app-debug.apk
+          name: ToolsDiscord
+          path: dist/ToolsDiscord.apk
           if-no-files-found: error
           retention-days: 7
+          
